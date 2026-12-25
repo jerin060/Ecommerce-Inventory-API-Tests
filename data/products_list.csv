@@ -1,0 +1,7 @@
+sku,name,category,price,stock_qty,scenario
+BULK-STD,Wireless Mouse,peripherals,24.99,120,standard product
+BULK-ZERO,Mechanical Keyboard,peripherals,89.5,0,zero stock -> in_stock must be false
+BULK-UNI,Café Crème Mug ☕ – 350ml,kitchen,12,40,unicode and special characters in name
+BULK-HIGH,4K OLED Monitor 32in,displays,1899.99,3,high price value
+BULK-MIN,USB Cable,accessories,0.01,1,minimum price and minimum stock
+BULK-LONG,Ergonomic Adjustable Standing Desk With Dual Motor Memory Presets And Cable Management Tray,furniture,549,7,long product name

@@ -1,0 +1,6 @@
+node_modules/
+reports/*
+!reports/.gitkeep
+.env
+*.local.postman_environment.json
+.DS_Store

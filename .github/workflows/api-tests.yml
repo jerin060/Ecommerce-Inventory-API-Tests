@@ -1,0 +1,60 @@
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"        # every day 03:00 UTC (09:00 Dhaka): full live regression
+  workflow_dispatch:            # "Run workflow" button in the Actions tab
+
+jobs:
+  smoke:
+    name: Smoke test (2 requests)
+    runs-on: ubuntu-latest
+    env:
+      REQRES_MANAGE_KEY: ${{ secrets.REQRES_MANAGE_KEY }}
+      REQRES_PUBLIC_KEY: ${{ secrets.REQRES_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Smoke test against reqres.in
+        run: npm run test:smoke
+
+  full:
+    name: Full live regression (reqres.in)
+    # Only on the nightly schedule or the manual button, to protect the 250 requests/day quota
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    env:
+      REQRES_MANAGE_KEY: ${{ secrets.REQRES_MANAGE_KEY }}
+      REQRES_PUBLIC_KEY: ${{ secrets.REQRES_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run full suite against reqres.in
+        run: npm test
+      - name: Publish JUnit results
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          report_paths: reports/*-junit.xml
+          check_name: Live API test results
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-report
+          path: reports/

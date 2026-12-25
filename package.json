@@ -1,0 +1,33 @@
+{
+  "name": "ecommerce-inventory-api-tests",
+  "version": "1.0.0",
+  "description": "E-Commerce Product Inventory & Access Control API Test Suite — Postman + Newman against ReqRes (CRUD, RBAC, BOLA, data-driven, CI).",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/run-tests.js live",
+    "test:smoke": "node scripts/run-tests.js smoke",
+    "test:crud": "node scripts/run-tests.js crud",
+    "test:access": "node scripts/run-tests.js access",
+    "test:validation": "node scripts/run-tests.js validation",
+    "test:data": "node scripts/run-tests.js data"
+  },
+  "keywords": [
+    "api-testing",
+    "postman",
+    "newman",
+    "reqres",
+    "qa",
+    "test-automation",
+    "owasp",
+    "bola",
+    "rbac"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}

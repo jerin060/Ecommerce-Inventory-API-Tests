@@ -1,0 +1,2689 @@
+{
+  "info": {
+    "_postman_id": "6f0d6a3e-2b8c-4d1e-9a51-ecominv00001",
+    "name": "E-Commerce Product Inventory & Access Control API Test Suite",
+    "description": "# E-Commerce Product Inventory & Access Control API Test Suite\n\nEnd-to-end API test suite for an e-commerce **product inventory** backend hosted on [ReqRes](https://reqres.in) (persistent collections + app-user sessions).\n\n## What it covers\n| Folder | Focus |\n|---|---|\n| 00 · Setup & Smoke | Unique test data per run, project reachable |\n| 01 · Product CRUD | Create / read / list / search / filter / sort / PATCH / PUT |\n| 02 · Business Rules | Stock ↔ availability invariant, out-of-stock report, money precision |\n| 03 · API Keys (RBAC) | Admin vs read-only storefront vs anonymous, data integrity |\n| 04 · Customer Isolation | OWASP API1 (BOLA): customer B can't touch customer A's data |\n| 05 · Validation | Malformed JSON, wrong types, 404s, pagination boundary |\n| 06 · Data-Driven | Bulk catalogue import from `data/products.csv` |\n| 07 · Teardown | Removes all test data, verifies revoked access |\n\n## Setup\n1. Create a free project at https://app.reqres.in and two collections: `inventory` and `wishlists`.\n2. Import `environments/reqres.template.postman_environment.json`, paste your **manage** (`pro_…`) and **public** (`pub_…`) keys.\n3. Select the environment → right-click collection → **Run collection**.\n\nFree plan budget: 250 requests/day. One full run ≈ 52 requests.\n\nAuth: collection-level `x-api-key: {{manageKey}}`; individual requests override it (public key, no auth, bearer session).\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{manageKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// =====================================================================",
+          "// COLLECTION PRE-REQUEST — runs before EVERY request in the suite",
+          "// =====================================================================",
+          "",
+          "// 1) Fail fast when the environment is not configured.",
+          "const required = ['baseUrl', 'manageKey', 'publicKey', 'collectionSlug', 'wishlistSlug'];",
+          "const missing = required.filter(k => !pm.variables.get(k));",
+          "if (missing.length) {",
+          "  throw new Error('Environment not configured. Missing: ' + missing.join(', ') +",
+          "    '. Select the \"ReqRes - Live\" environment (top-right in Postman) or pass -e to Newman.');",
+          "}",
+          "",
+          "// 2) Every run gets a unique runId so test data never collides with old data.",
+          "if (!pm.collectionVariables.get('runId')) {",
+          "  pm.collectionVariables.set('runId', Date.now().toString(36) + Math.random().toString(36).slice(2, 6));",
+          "}",
+          "",
+          "// 3) ReqRes project environment header (prod | dev).",
+          "pm.request.headers.upsert({ key: 'X-Reqres-Env', value: pm.variables.get('reqresEnv') || 'prod' });",
+          "",
+          "// 4) Tag every request so it is easy to find in the ReqRes request logs.",
+          "pm.request.headers.upsert({ key: 'X-Test-Run-Id', value: pm.collectionVariables.get('runId') });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// =====================================================================",
+          "// COLLECTION TESTS — global quality gates applied to EVERY response",
+          "// =====================================================================",
+          "const maxMs = Number(pm.variables.get('maxResponseTimeMs') || 3000);",
+          "",
+          "pm.test('[Global] No server error (status < 500)', function () {",
+          "  pm.expect(pm.response.code, 'Server returned ' + pm.response.code).to.be.below(500);",
+          "});",
+          "",
+          "pm.test('[Global] Response time under ' + maxMs + ' ms', function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(maxMs);",
+          "});",
+          "",
+          "// Only responses that carry a body must be JSON (204 No Content has none).",
+          "if (pm.response.code !== 204 && pm.response.text().length > 0) {",
+          "  pm.test('[Global] Content-Type is application/json', function () {",
+          "    pm.expect(pm.response.headers.get('Content-Type') || '').to.include('application/json');",
+          "  });",
+          "}",
+          "",
+          "if (pm.response.code === 429) {",
+          "  console.warn('RATE LIMITED (429). Free plan = 250 requests/day, resets 00:00 UTC. Retry-After: ' +",
+          "    pm.response.headers.get('Retry-After'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "schema_product_response",
+      "value": "{\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"object\",\"required\":[\"id\",\"data\",\"created_at\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"created_at\":{\"type\":\"string\",\"minLength\":10},\"updated_at\":{\"type\":\"string\",\"minLength\":10},\"deleted_at\":{\"type\":[\"string\",\"null\"]},\"app_user_id\":{\"type\":[\"string\",\"null\"]},\"data\":{\"type\":\"object\",\"required\":[\"sku\",\"name\",\"category\",\"price\",\"stock_qty\",\"in_stock\"],\"properties\":{\"sku\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"type\":\"string\",\"minLength\":1},\"category\":{\"type\":\"string\"},\"price\":{\"type\":\"number\",\"minimum\":0},\"stock_qty\":{\"type\":\"integer\",\"minimum\":0},\"in_stock\":{\"type\":\"boolean\"},\"description\":{\"type\":\"string\"},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}}}}",
+      "type": "string"
+    },
+    {
+      "key": "schema_record_list",
+      "value": "{\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"id\",\"data\",\"created_at\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"created_at\":{\"type\":\"string\",\"minLength\":10},\"updated_at\":{\"type\":\"string\",\"minLength\":10},\"deleted_at\":{\"type\":[\"string\",\"null\"]},\"app_user_id\":{\"type\":[\"string\",\"null\"]},\"data\":{\"type\":\"object\"}}}},\"meta\":{\"type\":\"object\",\"required\":[\"page\",\"limit\",\"total\",\"pages\"],\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1},\"limit\":{\"type\":\"integer\",\"minimum\":1},\"total\":{\"type\":\"integer\",\"minimum\":0},\"pages\":{\"type\":\"integer\",\"minimum\":0}}}}}",
+      "type": "string"
+    },
+    {
+      "key": "schema_wishlist_response",
+      "value": "{\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"object\",\"required\":[\"id\",\"data\",\"created_at\",\"updated_at\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"created_at\":{\"type\":\"string\",\"minLength\":10},\"updated_at\":{\"type\":\"string\",\"minLength\":10},\"deleted_at\":{\"type\":[\"string\",\"null\"]},\"app_user_id\":{\"type\":[\"string\",\"null\"]},\"data\":{\"type\":\"object\",\"required\":[\"product_id\",\"quantity\"],\"properties\":{\"product_id\":{\"type\":\"string\"},\"quantity\":{\"type\":\"integer\",\"minimum\":1}}}}}}}",
+      "type": "string"
+    },
+    {
+      "key": "schema_app_user",
+      "value": "{\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"object\",\"required\":[\"id\",\"email\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"email\":{\"type\":\"string\",\"format\":\"email\"}}}}}",
+      "type": "string"
+    },
+    {
+      "key": "schema_session",
+      "value": "{\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"object\",\"required\":[\"session_token\",\"expires_at\"],\"properties\":{\"session_token\":{\"type\":\"string\",\"minLength\":10},\"expires_at\":{\"type\":\"string\"}}}}}",
+      "type": "string"
+    },
+    {
+      "key": "schema_error",
+      "value": "{\"type\":\"object\",\"required\":[\"error\"],\"properties\":{\"error\":{\"type\":\"string\",\"minLength\":1},\"message\":{\"type\":\"string\"}}}",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 · Setup & Smoke",
+      "description": "Generates fresh, unique test data for this run and verifies that the ReqRes project is reachable and both collections exist. If this folder fails, nothing else is meaningful.",
+      "item": [
+        {
+          "name": "TC-001 · Inventory collection exists",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// ---- Fresh test data for this run (data isolation) ----",
+                  "const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "pm.collectionVariables.set('sku', 'SKU-' + runId.toUpperCase());",
+                  "pm.collectionVariables.set('productName', pm.variables.replaceIn('{{$randomProductName}}'));",
+                  "pm.collectionVariables.set('category', 'qa-electronics-' + runId);",
+                  "pm.collectionVariables.set('price', (Math.floor(Math.random() * 49000) / 100 + 10).toFixed(2));",
+                  "pm.collectionVariables.set('stockQty', String(Math.floor(Math.random() * 45) + 5));",
+                  "pm.collectionVariables.set('customerAEmail', 'qa.customer.a.' + runId + '@example.com');",
+                  "pm.collectionVariables.set('customerBEmail', 'qa.customer.b.' + runId + '@example.com');",
+                  "",
+                  "// ---- Clear state left over from a previous run ----",
+                  "['productId', 'customerAId', 'customerBId', 'customerAToken', 'customerBToken', 'wishlistItemId', 'bulkProductId']",
+                  "  .forEach(function (k) { pm.collectionVariables.unset(k); });",
+                  "",
+                  "console.log('Test run ' + runId + ' started. SKU=' + pm.collectionVariables.get('sku'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Collection slug matches environment', function () {",
+                  "  pm.expect(pm.response.json().data.slug).to.eql(pm.variables.get('collectionSlug'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}"
+              ]
+            },
+            "description": "**TC-001** · Smoke: the `inventory` collection exists in the ReqRes project and the manage key is valid.\n\n**Expected:** 200 OK, `data.slug` equals `{{collectionSlug}}`.\n\nPre-request script generates all test data for the run (unique SKU, category, customer e-mails)."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-002 · Wishlists collection exists",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Collection slug matches environment', function () {",
+                  "  pm.expect(pm.response.json().data.slug).to.eql(pm.variables.get('wishlistSlug'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{wishlistSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{wishlistSlug}}"
+              ]
+            },
+            "description": "**TC-002** · Smoke: the `wishlists` collection (customer-owned data) exists.\n\n**Expected:** 200 OK, `data.slug` equals `{{wishlistSlug}}`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 · Product CRUD (Admin · manage key)",
+      "description": "Full create → read → list → search → filter → sort → patch → put lifecycle of a product, authenticated with the **manage key** (store admin). Requests chain through `{{productId}}`.",
+      "item": [
+        {
+          "name": "TC-101 · Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "",
+                  "pm.test('Response matches product JSON schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_product_response')));",
+                  "});",
+                  "",
+                  "const rec = pm.response.json().data;",
+                  "const sent = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).data;",
+                  "",
+                  "pm.test('All submitted fields are persisted exactly', function () {",
+                  "  pm.expect(rec.data).to.deep.include(sent);",
+                  "});",
+                  "pm.test('Field types are correct (price number, stock integer, in_stock boolean)', function () {",
+                  "  pm.expect(rec.data.price).to.be.a('number');",
+                  "  pm.expect(Number.isInteger(rec.data.stock_qty)).to.be.true;",
+                  "  pm.expect(rec.data.in_stock).to.be.a('boolean');",
+                  "});",
+                  "pm.test('Server generated id and valid ISO-8601 timestamps', function () {",
+                  "  pm.expect(rec.id).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(isNaN(Date.parse(rec.created_at))).to.be.false;",
+                  "  pm.expect(isNaN(Date.parse(rec.updated_at))).to.be.false;",
+                  "});",
+                  "",
+                  "// Chain: later requests use this id",
+                  "pm.collectionVariables.set('productId', rec.id);",
+                  "pm.collectionVariables.set('productCreatedAt', rec.created_at);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-101** · Admin creates a new product record.\n\n**Expected:** 201 Created; body matches product schema; every sent field is persisted with the right type; server generates `id` and timestamps.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"sku\": \"{{sku}}\",\n    \"name\": \"{{productName}}\",\n    \"description\": \"Created by automated test run {{runId}}\",\n    \"category\": \"{{category}}\",\n    \"price\": {{price}},\n    \"stock_qty\": {{stockQty}},\n    \"in_stock\": true,\n    \"tags\": [\"qa\", \"automation\"]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-102 · Get product by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response matches product JSON schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_product_response')));",
+                  "});",
+                  "const rec = pm.response.json().data;",
+                  "pm.test('Returns the requested record', function () {",
+                  "  pm.expect(rec.id).to.eql(pm.collectionVariables.get('productId'));",
+                  "});",
+                  "pm.test('Data is identical to what was created', function () {",
+                  "  pm.expect(rec.data.sku).to.eql(pm.collectionVariables.get('sku'));",
+                  "  pm.expect(rec.data.name).to.eql(pm.collectionVariables.get('productName'));",
+                  "  pm.expect(rec.data.price).to.eql(Number(pm.collectionVariables.get('price')));",
+                  "  pm.expect(rec.data.stock_qty).to.eql(Number(pm.collectionVariables.get('stockQty')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-102** · Read back the product created in TC-101.\n\n**Expected:** 200 OK; same id; SKU, name, price and stock equal the values that were created."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-103 · List products (pagination)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response matches list JSON schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_record_list')));",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Page size is respected (≤ 5 items)', function () {",
+                  "  pm.expect(json.data.length).to.be.at.most(5);",
+                  "});",
+                  "pm.test('Pagination metadata is correct', function () {",
+                  "  pm.expect(json.meta.page).to.eql(1);",
+                  "  pm.expect(json.meta.limit).to.eql(5);",
+                  "  pm.expect(json.meta.total).to.be.at.least(1);",
+                  "  pm.expect(json.meta.pages).to.eql(Math.ceil(json.meta.total / json.meta.limit));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?page=1&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "**TC-103** · Catalogue listing honours `page` and `limit`.\n\n**Expected:** 200 OK; list schema valid; ≤ 5 items; `meta.page`=1, `meta.limit`=5; `meta.pages` = ceil(total / limit)."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-104 · Search product by SKU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const sku = pm.collectionVariables.get('sku').toLowerCase();",
+                  "const hits = pm.response.json().data;",
+                  "pm.test('Created product is found', function () {",
+                  "  pm.expect(hits.map(function (r) { return r.id; })).to.include(pm.collectionVariables.get('productId'));",
+                  "});",
+                  "pm.test('Every hit actually matches the search term', function () {",
+                  "  hits.forEach(function (r) { pm.expect(JSON.stringify(r.data).toLowerCase()).to.include(sku); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?search={{sku}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "{{sku}}"
+                }
+              ]
+            },
+            "description": "**TC-104** · Full-text search finds the product by its unique SKU.\n\n**Expected:** 200 OK; result contains `{{productId}}`; every hit contains the SKU (case-insensitive)."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-105 · Filter products by category (data_contains)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const hits = pm.response.json().data;",
+                  "pm.test('At least one product returned', function () { pm.expect(hits.length).to.be.at.least(1); });",
+                  "pm.test('Every product belongs to the filtered category', function () {",
+                  "  hits.forEach(function (r) { pm.expect(r.data.category).to.eql(pm.collectionVariables.get('category')); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?data_contains={\"category\":\"{{category}}\"}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "data_contains",
+                  "value": "{\"category\":\"{{category}}\"}"
+                }
+              ]
+            },
+            "description": "**TC-105** · JSON containment filter returns only matching products.\n\n**Expected:** 200 OK; ≥ 1 result; every result has `data.category` = `{{category}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-106 · Sort products newest first",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const dates = pm.response.json().data.map(function (r) { return Date.parse(r.created_at); });",
+                  "pm.test('Records are sorted by created_at descending', function () {",
+                  "  for (let i = 1; i < dates.length; i++) { pm.expect(dates[i - 1]).to.be.at.least(dates[i]); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?order=desc&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "order",
+                  "value": "desc"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "**TC-106** · `order=desc` sorts by `created_at`, newest first.\n\n**Expected:** 200 OK; `created_at` values are in non-increasing order."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-107 · Restock product (PATCH merge)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const restock = Number(pm.collectionVariables.get('stockQty')) + 25;",
+                  "pm.collectionVariables.set('restockQty', String(restock));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const rec = pm.response.json().data;",
+                  "pm.test('Stock increased by 25 units', function () {",
+                  "  pm.expect(rec.data.stock_qty).to.eql(Number(pm.collectionVariables.get('restockQty')));",
+                  "});",
+                  "pm.test('Untouched fields are preserved (merge semantics)', function () {",
+                  "  pm.expect(rec.data.sku).to.eql(pm.collectionVariables.get('sku'));",
+                  "  pm.expect(rec.data.name).to.eql(pm.collectionVariables.get('productName'));",
+                  "  pm.expect(rec.data.price).to.eql(Number(pm.collectionVariables.get('price')));",
+                  "  pm.expect(rec.data).to.have.property('description');",
+                  "});",
+                  "pm.test('updated_at is not earlier than created_at', function () {",
+                  "  pm.expect(Date.parse(rec.updated_at)).to.be.at.least(Date.parse(rec.created_at));",
+                  "});",
+                  "pm.collectionVariables.set('stockQty', String(rec.data.stock_qty));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-107** · Partial update: add 25 units of stock.\n\n**Expected:** 200 OK; `stock_qty` increased by 25; all other fields (name, price, sku) unchanged — PATCH merges, it does not replace.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"stock_qty\": {{restockQty}}\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-108 · Replace product (PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const fields = pm.response.json().data.data;",
+                  "pm.test('New values are applied', function () {",
+                  "  pm.expect(fields.name).to.eql(pm.collectionVariables.get('productName') + ' (v2)');",
+                  "  pm.expect(fields.price).to.eql(249.5);",
+                  "});",
+                  "pm.test('Omitted fields are removed (replace semantics)', function () {",
+                  "  pm.expect(fields).to.not.have.property('description');",
+                  "  pm.expect(fields).to.not.have.property('tags');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-108** · Full replacement without `description` and `tags`.\n\n**Expected:** 200 OK; new name/price applied; `description` and `tags` are REMOVED (PUT replaces the whole record).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"sku\": \"{{sku}}\",\n    \"name\": \"{{productName}} (v2)\",\n    \"category\": \"{{category}}\",\n    \"price\": 249.5,\n    \"stock_qty\": {{stockQty}},\n    \"in_stock\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-109 · Verify update persisted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const fields = pm.response.json().data.data;",
+                  "pm.test('Persisted state equals the PUT payload', function () {",
+                  "  pm.expect(fields.price).to.eql(249.5);",
+                  "  pm.expect(fields.name).to.match(/\\(v2\\)$/);",
+                  "  pm.expect(fields).to.not.have.property('description');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-109** · A fresh read confirms the PUT was stored, not just echoed.\n\n**Expected:** 200 OK; price 249.5; name ends with \"(v2)\"; no `description`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 · Inventory Business Rules",
+      "description": "E-commerce rules on top of CRUD: stock/availability consistency, out-of-stock reporting and money precision.",
+      "item": [
+        {
+          "name": "TC-201 · Mark product out of stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const fields = pm.response.json().data.data;",
+                  "pm.test('Stock is zero', function () { pm.expect(fields.stock_qty).to.eql(0); });",
+                  "pm.test('Invariant: in_stock is true only when stock_qty > 0', function () {",
+                  "  pm.expect(fields.in_stock).to.eql(fields.stock_qty > 0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-201** · Product sells out: stock 0 and `in_stock` false.\n\n**Expected:** 200 OK; business invariant holds: `in_stock === (stock_qty > 0)`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"stock_qty\": 0,\n    \"in_stock\": false\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-202 · Out-of-stock report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const hits = pm.response.json().data;",
+                  "pm.test('Sold-out product appears in the report', function () {",
+                  "  pm.expect(hits.map(function (r) { return r.id; })).to.include(pm.collectionVariables.get('productId'));",
+                  "});",
+                  "pm.test('Report contains only out-of-stock products', function () {",
+                  "  hits.forEach(function (r) { pm.expect(r.data.in_stock).to.eql(false); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?data_contains={\"in_stock\":false}&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "data_contains",
+                  "value": "{\"in_stock\":false}"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "**TC-202** · Ops team pulls the out-of-stock report.\n\n**Expected:** 200 OK; contains `{{productId}}`; every item has `in_stock` false."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-203 · Price keeps 2-decimal precision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const price = pm.response.json().data.data.price;",
+                  "pm.test('Price is exactly 19.99', function () { pm.expect(price).to.eql(19.99); });",
+                  "pm.test('Price has at most 2 decimal places', function () {",
+                  "  pm.expect(String(price)).to.match(/^\\d+(\\.\\d{1,2})?$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-203** · Money values are stored without floating-point drift.\n\n**Expected:** 200 OK; `price` is exactly 19.99 and has at most 2 decimals.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"price\": 19.99\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 · Access Control · API Keys (RBAC)",
+      "description": "Role matrix: **manage key** = admin (read + write), **public key** = storefront (read-only), **no / invalid key** = rejected. Ends with a data-integrity check proving that rejected writes changed nothing.",
+      "item": [
+        {
+          "name": "TC-301 · Reject request without API key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});",
+                  "pm.test('No product data is leaked', function () {",
+                  "  pm.expect(pm.response.json()).to.not.have.property('meta');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-301** · Anonymous caller tries to read the catalogue.\n\n**Expected:** 401 Unauthorized with an error body.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-302 · Reject invalid API key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 or 403', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-302** · Caller sends a forged/revoked key.\n\n**Expected:** 401 or 403; error body; no data.",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{invalidKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-303 · Public key can READ a product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Storefront sees the correct product', function () {",
+                  "  pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('productId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-303** · Storefront (public key) reads a product.\n\n**Expected:** 200 OK; same product returned.",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{publicKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-304 · Public key cannot CREATE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Write is rejected (401/403)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-304** · Read-only key attempts to create a product.\n\n**Expected:** 401 or 403; nothing is created.",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{publicKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"sku\": \"HACK-{{runId}}\",\n    \"name\": \"Unauthorized product\",\n    \"category\": \"{{category}}\",\n    \"price\": 0.01,\n    \"stock_qty\": 1,\n    \"in_stock\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-305 · Public key cannot UPDATE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Update is rejected (401/403)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-305** · Read-only key attempts to set the price to 0.01.\n\n**Expected:** 401 or 403.",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{publicKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"price\": 0.01\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-306 · Public key cannot DELETE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Delete is rejected (401/403)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-306** · Read-only key attempts to delete the product.\n\n**Expected:** 401 or 403.",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{publicKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-307 · Data integrity after rejected writes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Product still exists (not deleted)', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Price unchanged by unauthorized PATCH', function () {",
+                  "  pm.expect(pm.response.json().data.data.price).to.eql(19.99);",
+                  "});",
+                  "// Extra check: make sure the unauthorized POST did not create anything",
+                  "const req = {",
+                  "  url: pm.variables.get('baseUrl') + '/api/collections/' + pm.variables.get('collectionSlug') +",
+                  "    '/records?search=HACK-' + pm.collectionVariables.get('runId'),",
+                  "  method: 'GET',",
+                  "  header: { 'x-api-key': pm.variables.get('manageKey'), 'X-Reqres-Env': pm.variables.get('reqresEnv') || 'prod' },",
+                  "};",
+                  "pm.sendRequest(req, function (err, res) {",
+                  "  pm.test('Unauthorized POST did not create a record', function () {",
+                  "    pm.expect(err).to.be.null;",
+                  "    pm.expect(res.json().data.length).to.eql(0);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-307** · Admin verifies that TC-304…306 changed nothing.\n\n**Expected:** 200 OK; product still exists; price still 19.99; no HACK record exists."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 · Access Control · Customer Isolation",
+      "description": "Two customers (app users A and B) each get a session token. Proves **horizontal privilege isolation (OWASP API1 – BOLA)**: B can never read, change or delete A's wishlist item, and the public key never sees customer data.",
+      "item": [
+        {
+          "name": "TC-401 · Create customer A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 201', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test('Response matches app-user schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_app_user')));",
+                  "});",
+                  "const u = pm.response.json().data;",
+                  "pm.test('E-mail is stored correctly', function () { pm.expect(u.email).to.eql(pm.collectionVariables.get('customerAEmail')); });",
+                  "pm.collectionVariables.set('customerAId', u.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users"
+              ]
+            },
+            "description": "**TC-401** · Admin registers customer A.\n\n**Expected:** 200/201; app-user schema; email echoed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerAEmail}}\",\n  \"metadata\": { \"segment\": \"qa\", \"run\": \"{{runId}}\" }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-402 · Create customer B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 201', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const u = pm.response.json().data;",
+                  "pm.test('Customer B has a different id than customer A', function () {",
+                  "  pm.expect(u.id).to.not.eql(pm.collectionVariables.get('customerAId'));",
+                  "});",
+                  "pm.collectionVariables.set('customerBId', u.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users"
+              ]
+            },
+            "description": "**TC-402** · Admin registers customer B.\n\n**Expected:** 200/201; distinct id from customer A.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerBEmail}}\",\n  \"metadata\": { \"segment\": \"qa\", \"run\": \"{{runId}}\" }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-403 · Start session for customer A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response matches session schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_session')));",
+                  "});",
+                  "const s = pm.response.json().data;",
+                  "pm.test('Session expires in the future', function () { pm.expect(Date.parse(s.expires_at)).to.be.above(Date.now()); });",
+                  "pm.collectionVariables.set('customerAToken', s.session_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users/{{customerAId}}/sessions/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users",
+                "{{customerAId}}",
+                "sessions",
+                "simulate"
+              ]
+            },
+            "description": "**TC-403** · Mint a session token for A (no e-mail needed).\n\n**Expected:** 200 OK; `session_token` present; `expires_at` in the future."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-404 · Start session for customer B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const t = pm.response.json().data.session_token;",
+                  "pm.test('Tokens are unique per customer', function () { pm.expect(t).to.not.eql(pm.collectionVariables.get('customerAToken')); });",
+                  "pm.collectionVariables.set('customerBToken', t);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users/{{customerBId}}/sessions/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users",
+                "{{customerBId}}",
+                "sessions",
+                "simulate"
+              ]
+            },
+            "description": "**TC-404** · Mint a session token for B.\n\n**Expected:** 200 OK; token differs from A's token."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-405 · Customer A sees own profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = JSON.stringify(pm.response.json());",
+                  "pm.test('Profile belongs to customer A', function () {",
+                  "  pm.expect(body).to.include(pm.collectionVariables.get('customerAEmail'));",
+                  "  pm.expect(body).to.not.include(pm.collectionVariables.get('customerBEmail'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "me"
+              ]
+            },
+            "description": "**TC-405** · Bearer token resolves to the right person.\n\n**Expected:** 200 OK; profile contains A's e-mail and not B's.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-406 · Customer A adds product to wishlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Response matches wishlist schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_wishlist_response')));",
+                  "});",
+                  "const rec = pm.response.json().data;",
+                  "pm.test('Record is owned by customer A', function () {",
+                  "  pm.expect(rec.app_user_id).to.eql(pm.collectionVariables.get('customerAId'));",
+                  "});",
+                  "pm.collectionVariables.set('wishlistItemId', rec.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-406** · Customer A creates a private wishlist item.\n\n**Expected:** 201 Created; wishlist schema; record owned by A (`app_user_id` = A).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"product_id\": \"{{productId}}\",\n    \"sku\": \"{{sku}}\",\n    \"quantity\": 2,\n    \"note\": \"birthday gift\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-407 · Customer A lists own wishlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const recs = pm.response.json().data;",
+                  "pm.test('Own wishlist item is visible', function () {",
+                  "  pm.expect(recs.map(function (r) { return r.id; })).to.include(pm.collectionVariables.get('wishlistItemId'));",
+                  "});",
+                  "pm.test('Only customer A\\'s records are returned', function () {",
+                  "  recs.forEach(function (r) { pm.expect(r.app_user_id).to.eql(pm.collectionVariables.get('customerAId')); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-407** · A sees their own item.\n\n**Expected:** 200 OK; contains `{{wishlistItemId}}`; every record belongs to A.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-408 · Customer B cannot see A's wishlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const recs = pm.response.json().data;",
+                  "pm.test('A\\'s item is not visible to B', function () {",
+                  "  pm.expect(recs.map(function (r) { return r.id; })).to.not.include(pm.collectionVariables.get('wishlistItemId'));",
+                  "});",
+                  "pm.test('No record owned by A leaks to B', function () {",
+                  "  recs.forEach(function (r) { pm.expect(r.app_user_id).to.not.eql(pm.collectionVariables.get('customerAId')); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-408** · B lists wishlist records.\n\n**Expected:** 200 OK; A's item is NOT in the list; nothing belongs to A.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerBToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-409 · BOLA: B cannot READ A's item by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Access is denied (403/404)', function () { pm.expect(pm.response.code).to.be.oneOf([403, 404]); });",
+                  "pm.test('Response does not leak A\\'s data', function () {",
+                  "  pm.expect(pm.response.text()).to.not.include('birthday gift');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records/{{wishlistItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records",
+                "{{wishlistItemId}}"
+              ]
+            },
+            "description": "**TC-409** · B guesses/steals A's record id and requests it directly.\n\n**Expected:** 403 or 404; A's data not in the body.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerBToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-410 · BOLA: B cannot MODIFY A's item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Modification is denied (403/404)', function () { pm.expect(pm.response.code).to.be.oneOf([403, 404]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records/{{wishlistItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records",
+                "{{wishlistItemId}}"
+              ]
+            },
+            "description": "**TC-410** · B tries to change A's wishlist item.\n\n**Expected:** 403 or 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerBToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"quantity\": 99,\n    \"note\": \"tampered by B\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-411 · BOLA: B cannot DELETE A's item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deletion is denied (403/404)', function () { pm.expect(pm.response.code).to.be.oneOf([403, 404]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records/{{wishlistItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records",
+                "{{wishlistItemId}}"
+              ]
+            },
+            "description": "**TC-411** · B tries to delete A's wishlist item.\n\n**Expected:** 403 or 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerBToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-412 · A's item is intact after attacks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK (not deleted)', function () { pm.response.to.have.status(200); });",
+                  "const fields = pm.response.json().data.data;",
+                  "pm.test('Data was not tampered with', function () {",
+                  "  pm.expect(fields.quantity).to.eql(2);",
+                  "  pm.expect(fields.note).to.eql('birthday gift');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records/{{wishlistItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records",
+                "{{wishlistItemId}}"
+              ]
+            },
+            "description": "**TC-412** · A re-reads the item after TC-410/411.\n\n**Expected:** 200 OK; quantity still 2; note unchanged.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-413 · Public key cannot see customer data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Customer-owned record is not exposed', function () {",
+                  "  const ids = pm.response.json().data.map(function (r) { return r.id; });",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get('wishlistItemId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{wishlistSlug}}/records?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{wishlistSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "**TC-413** · Storefront key lists the wishlists collection.\n\n**Expected:** 200 OK; A's private item is NOT returned (public key never sees app-user records).",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "x-api-key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{publicKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-414 · Session endpoint requires a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "me"
+              ]
+            },
+            "description": "**TC-414** · Call a customer endpoint with no Authorization header.\n\n**Expected:** 401 Unauthorized; error body.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-415 · Forged bearer token is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "me"
+              ]
+            },
+            "description": "**TC-415** · Attacker sends a made-up session token.\n\n**Expected:** 401 Unauthorized.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "forged.{{runId}}.not-a-real-session",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 · Input Validation & Error Handling",
+      "description": "Negative and boundary tests: malformed payloads, wrong types, unknown resources, pagination limits.",
+      "item": [
+        {
+          "name": "TC-501 · Reject body without \"data\" wrapper",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-501** · Client forgets the required `{\"data\": {...}}` envelope.\n\n**Expected:** 400 Bad Request; error body.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"NOWRAP-{{runId}}\",\n  \"name\": \"Missing data wrapper\",\n  \"price\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-502 · Reject non-object \"data\"",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-502** · `data` is a string instead of an object.\n\n**Expected:** 400 Bad Request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": \"this-should-be-an-object\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-503 · Reject malformed JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-503** · Body is syntactically invalid JSON (trailing comma, missing brace).\n\n**Expected:** 400 Bad Request — never 500.",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"data\": { \"sku\": \"BROKEN\", \"price\": 10, }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-504 · Unknown product ID returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Error body matches error schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_error')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": "**TC-504** · Request a product that does not exist.\n\n**Expected:** 404 Not Found; error body."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-505 · Unknown collection returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/does-not-exist-{{runId}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "does-not-exist-{{runId}}",
+                "records"
+              ]
+            },
+            "description": "**TC-505** · Request records of a collection that does not exist.\n\n**Expected:** 404 Not Found."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-506 · Page size above maximum (limit=101)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request is rejected or clamped', function () { pm.expect(pm.response.code).to.be.oneOf([200, 400]); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('Never returns more than 100 items', function () {",
+                  "    pm.expect(json.data.length).to.be.at.most(100);",
+                  "    pm.expect(json.meta.limit).to.be.at.most(100);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records?limit=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            },
+            "description": "**TC-506** · Boundary value: documented max page size is 100.\n\n**Expected:** Either 400 (rejected) or 200 with the page clamped to ≤ 100 items. Never more than 100."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 · Data-Driven · Bulk Catalogue Import",
+      "description": "Runs once per row of `data/products.csv` when started with `npm run test:data` (Newman `-d`). Without a data file it uses one built-in default row, so the full suite still works.",
+      "item": [
+        {
+          "name": "TC-601 · Import product from data row",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// pm.iterationData = current CSV row. Fallback row when no file is supplied.",
+                  "const val = function (k, def) {",
+                  "  const v = pm.iterationData.get(k);",
+                  "  return (v === undefined || v === null || v === '') ? def : v;",
+                  "};",
+                  "const row = {",
+                  "  sku: String(val('sku', 'BULK-DEFAULT')),",
+                  "  name: String(val('name', 'Default Bulk Product')),",
+                  "  category: String(val('category', 'bulk-import')),",
+                  "  price: Number(val('price', 9.99)),",
+                  "  stock_qty: Number(val('stock_qty', 10)),",
+                  "};",
+                  "row.sku = row.sku + '-' + pm.collectionVariables.get('runId') + '-' + (pm.info.iteration + 1);",
+                  "row.in_stock = row.stock_qty > 0; // business rule applied at import time",
+                  "pm.collectionVariables.set('bulkExpected', JSON.stringify(row));",
+                  "pm.collectionVariables.set('bulkBody', JSON.stringify({ data: row }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Response matches product JSON schema', function () {",
+                  "  pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get('schema_product_response')));",
+                  "});",
+                  "const rec = pm.response.json().data;",
+                  "pm.test('Row ' + (pm.info.iteration + 1) + ' persisted exactly', function () {",
+                  "  pm.expect(rec.data).to.deep.include(JSON.parse(pm.collectionVariables.get('bulkExpected')));",
+                  "});",
+                  "pm.collectionVariables.set('bulkProductId', rec.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records"
+              ]
+            },
+            "description": "**TC-601** · Create one product per CSV row (edge data: unicode, zero stock, high price, long names).\n\n**Expected:** 201 Created; persisted data equals the row.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{bulkBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-602 · Verify imported product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const fields = pm.response.json().data.data;",
+                  "const exp = JSON.parse(pm.collectionVariables.get('bulkExpected'));",
+                  "pm.test('SKU matches the data row', function () { pm.expect(fields.sku).to.eql(exp.sku); });",
+                  "pm.test('Invariant: in_stock === (stock_qty > 0)', function () { pm.expect(fields.in_stock).to.eql(fields.stock_qty > 0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{bulkProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{bulkProductId}}"
+              ]
+            },
+            "description": "**TC-602** · Read back the imported product.\n\n**Expected:** 200 OK; SKU and availability rule correct."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-603 · Clean up imported product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{bulkProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{bulkProductId}}"
+              ]
+            },
+            "description": "**TC-603** · Remove the imported product so the free-plan record quota is not exhausted.\n\n**Expected:** 204 No Content."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 · Teardown",
+      "description": "Deletes everything this run created (wishlist item, product, both customers) and proves deletion. Keeps the free plan within its 100-record / 10-app-user limits.",
+      "item": [
+        {
+          "name": "TC-701 · Customer A removes own wishlist item",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('wishlistItemId')) {",
+                  "    console.warn('Skipping: wishlistItemId not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/collections/{{wishlistSlug}}/records/{{wishlistItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "collections",
+                "{{wishlistSlug}}",
+                "records",
+                "{{wishlistItemId}}"
+              ]
+            },
+            "description": "**TC-701** · Owner deletes their own record (allowed, unlike TC-411).\n\n**Expected:** 204 No Content.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC-702 · Delete product",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('productId')) {",
+                  "    console.warn('Skipping: productId not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });",
+                  "pm.test('Body is empty', function () { pm.expect(pm.response.text()).to.be.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-702** · Admin deletes the test product.\n\n**Expected:** 204 No Content; empty body."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-703 · Deleted product returns 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('productId')) {",
+                  "    console.warn('Skipping: productId not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/collections/{{collectionSlug}}/records/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "collections",
+                "{{collectionSlug}}",
+                "records",
+                "{{productId}}"
+              ]
+            },
+            "description": "**TC-703** · Read the deleted product.\n\n**Expected:** 404 Not Found."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-704 · Delete customer A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('customerAId')) {",
+                  "    console.warn('Skipping: customerAId not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 204', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users/{{customerAId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users",
+                "{{customerAId}}"
+              ]
+            },
+            "description": "**TC-704** · Admin removes customer A.\n\n**Expected:** 200 or 204."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-705 · Delete customer B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('customerBId')) {",
+                  "    console.warn('Skipping: customerBId not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 204', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/app-users/{{customerBId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-users",
+                "{{customerBId}}"
+              ]
+            },
+            "description": "**TC-705** · Admin removes customer B.\n\n**Expected:** 200 or 204."
+          },
+          "response": []
+        },
+        {
+          "name": "TC-706 · Revoked customer session is rejected",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip cleanly when the record was never created (an earlier step failed)",
+                  "if (!pm.collectionVariables.get('customerAToken')) {",
+                  "    console.warn('Skipping: customerAToken not set');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Old session no longer grants access', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403, 404]); });",
+                  "console.log('Run ' + pm.collectionVariables.get('runId') + ' finished.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "me"
+              ]
+            },
+            "description": "**TC-706** · After customer A is deleted, A's old token must stop working.\n\n**Expected:** 401 (or 403/404). A deleted user must not keep access.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerAToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
