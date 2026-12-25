@@ -1,7 +1,7 @@
 # 🛒 E-Commerce Product Inventory & Access Control API Test Suite
 
 <!-- Replace <you> with your GitHub username after pushing -->
-![API Tests](https://github.com/<you>/ecommerce-inventory-api-tests/actions/workflows/api-tests.yml/badge.svg)
+![API Tests](https://github.com/jerin060/ecommerce-inventory-api-tests/actions/workflows/api-tests.yml/badge.svg)
 ![Postman](https://img.shields.io/badge/Postman-collection%20v2.1-FF6C37?logo=postman&logoColor=white)
 ![Newman](https://img.shields.io/badge/Newman-6.x-orange)
 ![Node](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?logo=node.js&logoColor=white)
