@@ -32,24 +32,31 @@ The tests check two things:
 
 
 ## How it works
-
  
 ```mermaid
-flowchart TD
-    A["1. ReqRes<br/>Create a project with two collections<br/>(inventory, wishlists) and get 2 API keys"]
-    B["2. Postman<br/>Write the requests and test scripts,<br/>then export the collection JSON"]
-    C["3. GitHub repository<br/>Push the collection, environment,<br/>products.csv and run-tests.js"]
-    D["4. GitHub Actions<br/>Push: smoke test (2 requests)<br/>Every night: full test (all 51)<br/>Keys come from GitHub Secrets"]
-    L["Your computer<br/>npm test<br/>Keys come from .env"]
-    E["5. Newman<br/>Runs the collection"]
-    API[("ReqRes API")]
-    F["6. Results<br/>HTML and JUnit reports<br/>Green or red check on GitHub"]
+flowchart LR
+    subgraph Design
+      P["Postman<br/>requests + JS test scripts"]
+    end
+    subgraph Repo["Git repository"]
+      C[("collection.json")]
+      E[("environment.json")]
+      D[("products.csv")]
+    end
+    subgraph Run
+      N["Newman CLI<br/>scripts/run-tests.js"]
+    end
+    API[("reqres.in<br/>inventory + wishlists")]
+    R[["HTML + JUnit reports"]]
+    GH["GitHub Actions<br/>push: smoke test<br/>nightly: full test<br/>(keys from Secrets)"]
  
-    A --> B --> C --> D
-    D --> E
-    L --> E
-    E <-- "requests and responses" --> API
-    E --> F
+    P -- export --> C
+    C --> N
+    E --> N
+    D -- "test:data only" --> N
+    GH --> N
+    N -- requests --> API
+    N --> R
 ```
 
 ## Who can do what
