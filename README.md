@@ -33,41 +33,23 @@ The tests check two things:
 
 ## How it works
 
+ 
 ```mermaid
-flowchart LR
-    PM["Postman app<br/>write requests + test scripts"] -. "export JSON" .-> COL
-
-    subgraph REPO["Repository files"]
-        COL["collections/<br/>ecommerce-inventory-access-control<br/>.postman_collection.json"]
-        ENVF["environments/<br/>reqres.template<br/>.postman_environment.json"]
-        CSV["data/products.csv"]
-    end
-
-    KEYS[".env (local, git-ignored)<br/>or GitHub Secrets<br/>REQRES_MANAGE_KEY · REQRES_PUBLIC_KEY"]
-    CMD["npm run test:smoke · test:crud<br/>test:access · test:validation<br/>test:data · test"]
-    RUN["scripts/run-tests.js<br/>picks the folders to run"]
-    NEW["Newman"]
-    API[("reqres.in<br/>inventory + wishlists<br/>+ app users")]
-    REP["reports/ (git-ignored)<br/>HTML report + JUnit XML"]
-    EXIT{"Exit code<br/>0 = pass · 1 = fail"}
-
-    CMD --> RUN
-    KEYS -- "keys injected at run time" --> RUN
-    COL --> RUN
-    ENVF --> RUN
-    CSV -. "test:data only" .-> RUN
-    RUN --> NEW
-    NEW -- "HTTP requests" --> API
-    API -- "responses" --> NEW
-    NEW --> REP
-    NEW --> EXIT
-
-    subgraph CI["GitHub Actions (.github/workflows/api-tests.yml)"]
-        T1["push / pull request<br/>runs: npm run test:smoke"]
-        T2["every night 03:00 UTC or manual button<br/>runs: npm test (after smoke passes)"]
-    end
-    T1 --> CMD
-    T2 --> CMD
+flowchart TD
+    A["1. ReqRes<br/>Create a project with two collections<br/>(inventory, wishlists) and get 2 API keys"]
+    B["2. Postman<br/>Write the requests and test scripts,<br/>then export the collection JSON"]
+    C["3. GitHub repository<br/>Push the collection, environment,<br/>products.csv and run-tests.js"]
+    D["4. GitHub Actions<br/>Push: smoke test (2 requests)<br/>Every night: full test (all 51)<br/>Keys come from GitHub Secrets"]
+    L["Your computer<br/>npm test<br/>Keys come from .env"]
+    E["5. Newman<br/>Runs the collection"]
+    API[("ReqRes API")]
+    F["6. Results<br/>HTML and JUnit reports<br/>Green or red check on GitHub"]
+ 
+    A --> B --> C --> D
+    D --> E
+    L --> E
+    E <-- "requests and responses" --> API
+    E --> F
 ```
 
 ## Who can do what
