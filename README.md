@@ -108,15 +108,15 @@ HTML and JUnit reports are saved in the `reports/` folder.
 ecommerce-inventory-api-tests/
 ├── .github/
 │   └── workflows/
-│       └── api-tests.yml                  CI: smoke on push, full run nightly
+│       └── api-tests.yml            
 ├── collections/
 │   └── ecommerce-inventory-access-control.postman_collection.json
 ├── environments/
 │   └── reqres.template.postman_environment.json
 ├── data/
-│   └── products.csv                       rows for the bulk import test
+│   └── products.csv                       
 ├── scripts/
-│   └── run-tests.js                       runs Newman (smoke, crud, access, ...)
+│   └── run-tests.js                      
 ├── docs/
 │   └── images/
 │       └── architecture.png 
