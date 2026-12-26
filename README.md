@@ -1,149 +1,173 @@
-# 🛒 E-Commerce Product Inventory & Access Control API Test Suite
+# E-Commerce Product Inventory & Access Control API Test Suite
 
-<!-- Replace <you> with your GitHub username after pushing -->
 ![API Tests](https://github.com/jerin060/ecommerce-inventory-api-tests/actions/workflows/api-tests.yml/badge.svg)
 ![Postman](https://img.shields.io/badge/Postman-collection%20v2.1-FF6C37?logo=postman&logoColor=white)
 ![Newman](https://img.shields.io/badge/Newman-6.x-orange)
 ![Node](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?logo=node.js&logoColor=white)
-![OWASP](https://img.shields.io/badge/OWASP%20API1-BOLA%20tested-black)
 
-An end-to-end **API test automation** project for an online shop's product-inventory backend, hosted on [ReqRes](https://reqres.in) (persistent collections, role-scoped API keys, per-customer sessions).
 
-The focus goes beyond "does CRUD work?" to whether **every caller can do only what they're allowed to do**: store admin, read-only storefront, individual customers and attackers.
+API tests for an online shop's product inventory, using **Postman**, **Newman** and **GitHub Actions** against the [ReqRes](https://reqres.in) API.
 
-| **51** test cases | **~260** assertions | **8** test areas | **4** caller roles tested |
-|:---:|:---:|:---:|:---:|
+The tests check two things:
+1. Product management works (create, read, search, update, delete).
+2. Every user can do only what they are allowed to do (admin, storefront, customers, attackers).
 
----
+**51 test cases · 8 folders**
 
-## ✨ Highlights
+## Test report
 
-- **Full product lifecycle**: create → read → paginate → search → filter → sort → PATCH (merge) → PUT (replace) → delete → 404
-- **Role-based access control (RBAC)**: manage key vs public (read-only) key vs no/invalid key, with a data-integrity check after every rejected write
-- **OWASP API1: Broken Object Level Authorization**: two real customer sessions; customer B attacks customer A's wishlist by ID (read / update / delete) and must be denied
-- **Contract testing**: JSON Schema validation of products, lists, sessions, app users and error bodies
-- **Business invariants**: `in_stock ⇔ stock_qty > 0`, out-of-stock report, 2-decimal money precision
-- **Data-driven**: bulk catalogue import from CSV (unicode, zero stock, min/max price, long names)
-- **Self-cleaning and collision-free**: unique `runId` per run, teardown that skips gracefully, revoked-session check
-- **Global quality gates** on every response: no 5xx, response-time SLA, JSON content type
-- **CI/CD**: GitHub Actions runs a 2-request smoke test on every push and the full live regression nightly, publishing JUnit checks and an HTML report
+- **[Test Report (Google Sheet)](https://docs.google.com/spreadsheets/d/16jYcNkCf1PJ5b-QUVAuSoyKFWWCdqcBy255LblQFsX0/edit?usp=sharing)**: test summary, test plan, test cases and bug reports.
 
-## 🏗️ Architecture
+## What is tested
+
+| Area | What is checked |
+|---|---|
+| Product CRUD | Create, get, list with pages, search, filter, sort, PATCH (merge), PUT (replace), delete |
+| Business rules | `in_stock` matches `stock_qty > 0`, out-of-stock list, price keeps 2 decimals |
+| API key access | No key or wrong key is rejected. Public key can read but not write |
+| Customer isolation | Customer B cannot read, change or delete Customer A's wishlist (OWASP API1, BOLA) |
+| Input validation | Bad JSON, missing `data`, wrong IDs return 4xx. Page size above 100 is limited |
+| Data-driven | Bulk product import from `data/products.csv` |
+| Cleanup | All test data is deleted. Deleted users lose access |
+
+
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Design
-      P[Postman<br/>requests + JS test scripts]
-    end
-    subgraph Repo[Git repository]
-      C[(collection.json)]
-      E[(environments)]
-      D[(products.csv)]
-    end
-    subgraph Run
-      N[Newman CLI<br/>scripts/run-tests.js]
-    end
-    API[(reqres.in<br/>inventory & wishlists)]
-    R[[HTML + JUnit reports]]
-    GH[GitHub Actions<br/>push: smoke · nightly: full]
+    PM["Postman app<br/>write requests + test scripts"] -. "export JSON" .-> COL
 
-    P -- export --> C
-    C --> N
-    E --> N
-    D --> N
-    N --> API
-    N --> R
-    GH --> N
+    subgraph REPO["Repository files"]
+        COL["collections/<br/>ecommerce-inventory-access-control<br/>.postman_collection.json"]
+        ENVF["environments/<br/>reqres.template<br/>.postman_environment.json"]
+        CSV["data/products.csv"]
+    end
+
+    KEYS[".env (local, git-ignored)<br/>or GitHub Secrets<br/>REQRES_MANAGE_KEY · REQRES_PUBLIC_KEY"]
+    CMD["npm run test:smoke · test:crud<br/>test:access · test:validation<br/>test:data · test"]
+    RUN["scripts/run-tests.js<br/>picks the folders to run"]
+    NEW["Newman"]
+    API[("reqres.in<br/>inventory + wishlists<br/>+ app users")]
+    REP["reports/ (git-ignored)<br/>HTML report + JUnit XML"]
+    EXIT{"Exit code<br/>0 = pass · 1 = fail"}
+
+    CMD --> RUN
+    KEYS -- "keys injected at run time" --> RUN
+    COL --> RUN
+    ENVF --> RUN
+    CSV -. "test:data only" .-> RUN
+    RUN --> NEW
+    NEW -- "HTTP requests" --> API
+    API -- "responses" --> NEW
+    NEW --> REP
+    NEW --> EXIT
+
+    subgraph CI["GitHub Actions (.github/workflows/api-tests.yml)"]
+        T1["push / pull request<br/>runs: npm run test:smoke"]
+        T2["every night 03:00 UTC or manual button<br/>runs: npm test (after smoke passes)"]
+    end
+    T1 --> CMD
+    T2 --> CMD
 ```
 
-## 🔐 Access-control model under test
+## Who can do what
 
-| Actor | Credential | Products | Customer wishlists |
+| User | Credential | Products | Customer wishlists |
 |---|---|---|---|
-| Store admin | `x-api-key: pro_…` | ✅ full CRUD | creates/removes customers & sessions |
-| Storefront | `x-api-key: pub_…` | ✅ read · ❌ write | ❌ cannot see them |
-| Customer A / B | `Bearer <session>` | — | ✅ own items only · ❌ other customer's items |
-| Attacker | none / invalid / forged | ❌ 401 | ❌ 401 |
+| Store admin | `x-api-key: pro_…` (manage key) | Full access | Creates and deletes customers |
+| Storefront | `x-api-key: pub_…` (public key) | Read only | No access |
+| Customer | `Authorization: Bearer <session token>` | None | Own items only |
+| Attacker | No key, wrong key or fake token | 401 | 401 |
 
-## 🧪 Test coverage
+## How to run
 
-| Folder | Cases | What it proves |
-|---|:---:|---|
-| 00 · Setup & Smoke | 2 | Project reachable, collections exist, fresh test data generated |
-| 01 · Product CRUD | 9 | Lifecycle, pagination maths, search, `data_contains` filter, sort order, PATCH vs PUT semantics, persistence |
-| 02 · Business Rules | 3 | Stock/availability invariant, out-of-stock report, price precision |
-| 03 · API Keys (RBAC) | 7 | 401 without/invalid key, public key read-only, no side effects from rejected writes |
-| 04 · Customer Isolation | 15 | Sessions, `/app/me`, ownership, BOLA read/update/delete, public key can't see customer data, forged tokens |
-| 05 · Validation | 6 | Missing envelope, wrong types, malformed JSON, 404s, page-size boundary (101) |
-| 06 · Data-Driven | 3 × N rows | Bulk import from `data/products.csv` |
-| 07 · Teardown | 6 | Cleanup, deleted product returns 404, deleted customer's session is revoked |
-
-📄 Full detail: [Test Plan](docs/TEST_PLAN.md) · [Test Cases & Traceability](docs/TEST_CASES.md)
-
-## 🚀 Quick start
+**You need:** Node.js 18 or newer, a free ReqRes account with two collections named `inventory` and `wishlists`.
 
 ```bash
-git clone https://github.com/<you>/ecommerce-inventory-api-tests.git
+git clone https://github.com/<your-username>/ecommerce-inventory-api-tests.git
 cd ecommerce-inventory-api-tests
 npm install
-
-cp .env.example .env     # add your ReqRes keys (Windows: Copy-Item .env.example .env)
-
-npm run test:smoke       # 2 requests: verify keys + collections
-npm run test:crud        # ~16 requests: product lifecycle + business rules
-npm run test:access      # ~43 requests: API-key roles + customer isolation (BOLA)
-npm run test:validation  # ~19 requests: negative and boundary tests
-npm run test:data        # ~18 requests: bulk import from products.csv (6 rows)
-npm test                 # ~52 requests: the full suite
 ```
 
-> ReqRes's free plan allows 250 requests a day. Run the smaller groups while developing and the full suite only a few times a day.
-
-Reports are written to `reports/` (`*-report-*.html` and `*-junit.xml`). If your Postman plan does not let you attach a data file in the Runner, that is fine: Newman reads the CSV from the command line (`npm run test:data`), and without a file the Postman Runner uses one built-in default row.
-
-**In Postman:** import `collections/*.json` and `environments/reqres.template.postman_environment.json`, paste your keys into *Current value*, select the environment and click **Run collection**.
-
-New to this? Follow the **[Step-by-Step Guide](docs/STEP_BY_STEP_GUIDE.md)**, which covers everything from creating the ReqRes account to the CI badge.
-
-## 📁 Project structure
+Create a file named `.env` (copy `.env.example`) and add your keys from app.reqres.in/api-keys:
 
 ```
-├── collections/   ecommerce-inventory-access-control.postman_collection.json
-├── environments/  reqres.template.postman_environment.json
-├── data/          products.csv (data-driven rows)
-├── scripts/       run-tests.js (cross-platform Newman runner)
-├── docs/          TEST_PLAN · TEST_CASES · STEP_BY_STEP_GUIDE · BUG_REPORT_TEMPLATE · TEST_SUMMARY_REPORT
-├── reports/       generated HTML + JUnit (git-ignored)
-└── .github/workflows/api-tests.yml
+REQRES_MANAGE_KEY=pro_your_key
+REQRES_PUBLIC_KEY=pub_your_key
 ```
 
-## 📊 Results
+Run the tests:
 
-<!-- After your first live run, add screenshots to docs/images/ and uncomment:
-![Newman CLI](docs/images/newman-cli.png)
-![HTML report](docs/images/htmlextra-report.png)
-![Postman runner](docs/images/postman-runner.png)
--->
+| Command | Requests | What it runs |
+|---|:---:|---|
+| `npm run test:smoke` | 2 | Checks your keys and collections |
+| `npm run test:crud` | 16 | Product CRUD and business rules |
+| `npm run test:access` | 43 | API key roles and customer isolation |
+| `npm run test:validation` | 19 | Negative and boundary tests |
+| `npm run test:data` | 18 | CSV import (6 rows) |
+| `npm test` | 52 | Everything |
 
-| Run | Requests | Assertions | Failed |
-|---|:---:|:---:|:---:|
-| Live reqres.in (`npm test`) | _fill in_ | _fill in_ | _fill in_ |
+The free ReqRes plan allows 250 requests per day. Run the smaller commands while you work, and `npm test` only a few times a day.
 
-See the [Test Summary Report](docs/TEST_SUMMARY_REPORT.md).
+HTML and JUnit reports are saved in the `reports/` folder.
 
-## 🧠 Design decisions
+**In Postman instead:** import the file in `collections/` and the file in `environments/`, put your keys in the *Current value* column, select the environment and click **Run collection**.
 
-- **Why folder groups (`test:crud`, `test:access`, …)?** ReqRes's free plan allows 250 requests a day and a full run is about 52. Folder groups let me build and debug one area at a time without using up the quota. Each group includes folder 00 (it creates the test data) and folder 07 (it cleans up).
-- **Why `oneOf([401, 403])` in some places?** Both are correct ways to reject a credential that lacks permission. The test checks the security outcome (access denied, nothing changed) rather than the provider's choice between the two codes.
-- **Why delete everything?** The free plan has 100 records and 10 app users, and leftover data makes later runs non-deterministic.
-- **Secrets:** Postman *current values*, a git-ignored `.env`, GitHub Secrets, and `skipSensitiveData` in HTML reports.
+## Project structure
 
-## 🛠️ Tech stack
+```
+ecommerce-inventory-api-tests/
+├── .github/
+│   └── workflows/
+│       └── api-tests.yml                  CI: smoke on push, full run nightly
+├── collections/
+│   └── ecommerce-inventory-access-control.postman_collection.json
+├── environments/
+│   └── reqres.template.postman_environment.json
+├── data/
+│   └── products.csv                       rows for the bulk import test
+├── scripts/
+│   └── run-tests.js                       runs Newman (smoke, crud, access, ...)
+├── docs/
+│   └── images/
+│       └── architecture.png 
+│       └── postman_runner_report.png 
+│       └── newman_cli.png 
+│       └── junit_report.png
+│       └── github_workflow.png 
+│   ├── E-Commerce Inventory API - Test Report.xlsx
+├── reports/                               
+├── .env.example                           template for .env
+├── .gitignore
+├── LICENSE
+├── package.json                           npm scripts and dependencies
+├── package-lock.json
+└── README.md
+```
 
-Postman · JavaScript (Chai/BDD assertions, JSON Schema/Ajv) · Newman 6 · newman-reporter-htmlextra · Node.js · GitHub Actions · ReqRes
+## CI (GitHub Actions)
 
-## 👤 Author
+- On every push: smoke test (2 requests).
+- Every night: full test suite.
+- Add `REQRES_MANAGE_KEY` and `REQRES_PUBLIC_KEY` under Settings → Secrets and variables → Actions.
 
-**Your Name**, QA / API Test Automation Engineer · [LinkedIn](#) · [Email](#)
+## Notes
 
-_Licensed under MIT._
+- Keys are never stored in the repo. `.env` is git-ignored and reports hide secrets.
+- Some tests accept 401 or 403, because both mean "access denied".
+- Each run creates its own data and deletes it at the end. If a run stops early, delete leftover customers in the ReqRes dashboard (free plan limit: 10).
+
+## Author
+
+
+**Jarin Akther** - SQA Engineer
+
+<div>
+  
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/jarin-akther-analyst)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/jerin060)
+[![Email](https://img.shields.io/badge/Email-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:jarinakther.analytics@gmail.com)
+
+</div>
+
+License: MIT
