@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="E-Commerce Product Inventory &amp; Access Control API Test Suite" tests="2" time="2.023">
+  <testsuite name="00 · Setup &amp; Smoke / TC-001 · Inventory collection exists" id="a25f6c50-bf3b-4321-a598-d30165ece11b" timestamp="2026-12-25T09:15:16.246Z" tests="5" failures="0" errors="0" time="1.149">
+    <testcase name="[Global] No server error (status &lt; 500)" time="1.149" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="[Global] Response time under 3000 ms" time="1.149" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="[Global] Content-Type is application/json" time="1.149" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="Status is 200 OK" time="1.149" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="Collection slug matches environment" time="1.149" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+  </testsuite>
+  <testsuite name="00 · Setup &amp; Smoke / TC-002 · Wishlists collection exists" id="b79ae2f9-accc-4ba6-b0e7-10a6b9faaafc" timestamp="2026-12-25T09:15:16.246Z" tests="5" failures="0" errors="0" time="0.874">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.874" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.874" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.874" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="Status is 200 OK" time="0.874" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="Collection slug matches environment" time="0.874" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+  </testsuite>
+</testsuites>

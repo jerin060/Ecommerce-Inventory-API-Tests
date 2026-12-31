@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="E-Commerce Product Inventory &amp; Access Control API Test Suite" tests="16" time="10.311">
+  <testsuite name="00 · Setup &amp; Smoke / TC-001 · Inventory collection exists" id="f8a94b5e-eb07-48e1-b212-330fbe57c9fa" timestamp="2026-12-25T09:17:01.027Z" tests="5" failures="0" errors="0" time="1.028">
+    <testcase name="[Global] No server error (status &lt; 500)" time="1.028" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="[Global] Response time under 3000 ms" time="1.028" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="[Global] Content-Type is application/json" time="1.028" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="Status is 200 OK" time="1.028" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+    <testcase name="Collection slug matches environment" time="1.028" classname="00SetupAmpSmokeTc001InventoryCollectionExists"/>
+  </testsuite>
+  <testsuite name="00 · Setup &amp; Smoke / TC-002 · Wishlists collection exists" id="5ec65be6-1f2c-4ccd-9877-065883cf9f13" timestamp="2026-12-25T09:17:01.027Z" tests="5" failures="0" errors="0" time="0.931">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.931" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.931" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.931" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="Status is 200 OK" time="0.931" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+    <testcase name="Collection slug matches environment" time="0.931" classname="00SetupAmpSmokeTc002WishlistsCollectionExists"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-101 · Create product" id="fb81eec0-0764-4341-96a0-d7af66fd7718" timestamp="2026-12-25T09:17:01.027Z" tests="8" failures="0" errors="0" time="0.926">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="Status is 201 Created" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="Response matches product JSON schema" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="All submitted fields are persisted exactly" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="Field types are correct (price number, stock integer, in_stock boolean)" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+    <testcase name="Server generated id and valid ISO-8601 timestamps" time="0.926" classname="01ProductCrudAdminManageKeyTc101CreateProduct"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-102 · Get product by ID" id="9bbb7bfe-6e08-455c-a546-e1f41cc90265" timestamp="2026-12-25T09:17:01.027Z" tests="7" failures="0" errors="0" time="0.906">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="Status is 200 OK" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="Response matches product JSON schema" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="Returns the requested record" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+    <testcase name="Data is identical to what was created" time="0.906" classname="01ProductCrudAdminManageKeyTc102GetProductById"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-103 · List products (pagination)" id="9216e0a1-4313-4a59-a26c-6eb11cad1389" timestamp="2026-12-25T09:17:01.027Z" tests="7" failures="0" errors="0" time="0.886">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="Status is 200 OK" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="Response matches list JSON schema" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="Page size is respected (≤ 5 items)" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+    <testcase name="Pagination metadata is correct" time="0.886" classname="01ProductCrudAdminManageKeyTc103ListProductsPagination"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-104 · Search product by SKU" id="8768dbf9-61cb-4826-92c7-d89de19ed1d3" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.884">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+    <testcase name="Status is 200 OK" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+    <testcase name="Created product is found" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+    <testcase name="Every hit actually matches the search term" time="0.884" classname="01ProductCrudAdminManageKeyTc104SearchProductBySku"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-105 · Filter products by category (data_contains)" id="0000fd00-fd78-403d-a0e0-0a110e863c77" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.906">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+    <testcase name="Status is 200 OK" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+    <testcase name="At least one product returned" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+    <testcase name="Every product belongs to the filtered category" time="0.906" classname="01ProductCrudAdminManageKeyTc105FilterProductsByCategoryDataContains"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-106 · Sort products newest first" id="4c253568-2f3e-4998-bdb9-c35f0d20071d" timestamp="2026-12-25T09:17:01.027Z" tests="5" failures="0" errors="0" time="0.889">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.889" classname="01ProductCrudAdminManageKeyTc106SortProductsNewestFirst"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.889" classname="01ProductCrudAdminManageKeyTc106SortProductsNewestFirst"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.889" classname="01ProductCrudAdminManageKeyTc106SortProductsNewestFirst"/>
+    <testcase name="Status is 200 OK" time="0.889" classname="01ProductCrudAdminManageKeyTc106SortProductsNewestFirst"/>
+    <testcase name="Records are sorted by created_at descending" time="0.889" classname="01ProductCrudAdminManageKeyTc106SortProductsNewestFirst"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-107 · Restock product (PATCH merge)" id="81d339f4-29d6-4e00-b529-28611eaf11bb" timestamp="2026-12-25T09:17:01.027Z" tests="7" failures="0" errors="0" time="0.258">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="Status is 200 OK" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="Stock increased by 25 units" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="Untouched fields are preserved (merge semantics)" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+    <testcase name="updated_at is not earlier than created_at" time="0.258" classname="01ProductCrudAdminManageKeyTc107RestockProductPatchMerge"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-108 · Replace product (PUT)" id="475e7994-a933-4c12-abab-522853e649de" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.256">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+    <testcase name="Status is 200 OK" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+    <testcase name="New values are applied" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+    <testcase name="Omitted fields are removed (replace semantics)" time="0.256" classname="01ProductCrudAdminManageKeyTc108ReplaceProductPut"/>
+  </testsuite>
+  <testsuite name="01 · Product CRUD (Admin · manage key) / TC-109 · Verify update persisted" id="0303539b-2d68-4ecb-bfd3-b646cbb084b3" timestamp="2026-12-25T09:17:01.027Z" tests="5" failures="0" errors="0" time="0.244">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.244" classname="01ProductCrudAdminManageKeyTc109VerifyUpdatePersisted"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.244" classname="01ProductCrudAdminManageKeyTc109VerifyUpdatePersisted"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.244" classname="01ProductCrudAdminManageKeyTc109VerifyUpdatePersisted"/>
+    <testcase name="Status is 200 OK" time="0.244" classname="01ProductCrudAdminManageKeyTc109VerifyUpdatePersisted"/>
+    <testcase name="Persisted state equals the PUT payload" time="0.244" classname="01ProductCrudAdminManageKeyTc109VerifyUpdatePersisted"/>
+  </testsuite>
+  <testsuite name="02 · Inventory Business Rules / TC-201 · Mark product out of stock" id="ed019884-9013-408e-926a-7d9c6df2ff25" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.477">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+    <testcase name="Status is 200 OK" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+    <testcase name="Stock is zero" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+    <testcase name="Invariant: in_stock is true only when stock_qty > 0" time="0.477" classname="02InventoryBusinessRulesTc201MarkProductOutOfStock"/>
+  </testsuite>
+  <testsuite name="02 · Inventory Business Rules / TC-202 · Out-of-stock report" id="6895ca37-1e95-4fd4-ac8d-715c0dc0d4da" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.963">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+    <testcase name="Status is 200 OK" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+    <testcase name="Sold-out product appears in the report" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+    <testcase name="Report contains only out-of-stock products" time="0.963" classname="02InventoryBusinessRulesTc202OutOfStockReport"/>
+  </testsuite>
+  <testsuite name="02 · Inventory Business Rules / TC-203 · Price keeps 2-decimal precision" id="417dc542-1229-4c48-8e93-a5413908226e" timestamp="2026-12-25T09:17:01.027Z" tests="6" failures="0" errors="0" time="0.272">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+    <testcase name="Status is 200 OK" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+    <testcase name="Price is exactly 19.99" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+    <testcase name="Price has at most 2 decimal places" time="0.272" classname="02InventoryBusinessRulesTc203PriceKeeps2DecimalPrecision"/>
+  </testsuite>
+  <testsuite name="07 · Teardown / TC-702 · Delete product" id="39e04c15-4ffa-424e-a50c-db481e30af35" timestamp="2026-12-25T09:17:01.027Z" tests="4" failures="0" errors="0" time="0.243">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.243" classname="07TeardownTc702DeleteProduct"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.243" classname="07TeardownTc702DeleteProduct"/>
+    <testcase name="Status is 204 No Content" time="0.243" classname="07TeardownTc702DeleteProduct"/>
+    <testcase name="Body is empty" time="0.243" classname="07TeardownTc702DeleteProduct"/>
+  </testsuite>
+  <testsuite name="07 · Teardown / TC-703 · Deleted product returns 404" id="20055a4c-8bb9-4b7d-8bd1-d9133fffc3c1" timestamp="2026-12-25T09:17:01.027Z" tests="4" failures="0" errors="0" time="0.242">
+    <testcase name="[Global] No server error (status &lt; 500)" time="0.242" classname="07TeardownTc703DeletedProductReturns404"/>
+    <testcase name="[Global] Response time under 3000 ms" time="0.242" classname="07TeardownTc703DeletedProductReturns404"/>
+    <testcase name="[Global] Content-Type is application/json" time="0.242" classname="07TeardownTc703DeletedProductReturns404"/>
+    <testcase name="Status is 404 Not Found" time="0.242" classname="07TeardownTc703DeletedProductReturns404"/>
+  </testsuite>
+</testsuites>
