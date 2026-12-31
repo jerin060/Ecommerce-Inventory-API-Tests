@@ -5,8 +5,14 @@
 ![Newman](https://img.shields.io/badge/Newman-6.x-orange)
 ![Node](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?logo=node.js&logoColor=white)
 
-
 API tests for an online shop's product inventory, using **Postman**, **Newman** and **GitHub Actions** against the [ReqRes](https://reqres.in) API.
+
+
+<p align="center">
+  <img src="docs/images/junit_report.png" alt="Full Test Report" width="800" />
+</p>
+
+
 
 The tests check two things:
 1. Product management works (create, read, search, update, delete).
